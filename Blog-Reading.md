@@ -1,5 +1,6 @@
 
 ### [Iterating Over Slices In Go](https://www.ardanlabs.com/blog/2013/09/iterating-over-slices-in-go.html)
+
 - Difference between functional programming language and imperative programming language
 > A functional programming language does not allow you to change the state of a variable or a value once it has been created and initialized. This means variables and values are immutable, they can’t be changed.A functional programming language wants you to think in terms of mathematical functions that take input and produce a result.
 
@@ -13,50 +14,45 @@
 - Iterate over a channel
 > The key to making this program work is the fact that a closed channel is always in the signaled state. That means any read on the channel will return immediately. If the channel is empty a default value is returned. 
 
+But in my opinion, it does not make much sense to use a *buffered channel* to just hold some value for other party to retrieve like this.
+
+### [Iterators in Go](https://ewencp.org/blog/golang-iterators/)
+
+- > When writing Go code, it often feels like a (slightly verbose) scripting language, but has nice type-safety and good performance.
+- Although the author likes *channel* pattern even when the test result shows that it has bad performance, personally, I like *Stateful Iterator* pattern more:
+
 ```go
-package main
-
-import (
-    "fmt"
-)
-
-type Dog struct {
-    Name string
-    Age int
+type intStatefulIterator struct {
+    current int
+    data    []int
 }
 
-type DogCollection struct {
-    Data []*Dog
+func (it *intStatefulIterator) Value() int {
+    return it.data[it.current]
 }
-
-func (this *DogCollection) Init() {
-    cloey := &Dog{"Cloey", 1}
-    ralph := &Dog{"Ralph", 5}
-    jackie := &Dog{"Jackie", 10}
-    bella := &Dog{"Bella", 2}
-    jamie := &Dog{"Jamie", 6}
-
-    this.Data = []*Dog{cloey, ralph, jackie, bella, jamie}
-}
-
-func (this *DogCollection) CollectionChannel() chan *Dog {
-    dataChannel := make(chan *Dog, len(this.Data))
-
-    for _, dog := range this.Data {
-        dataChannel <- dog
+func (it *intStatefulIterator) Next() bool {
+    it.current++
+    if it.current >= len(it.data) {
+        return false
     }
-
-    close(dataChannel)
-
-    return dataChannel
+    return true
+}
+func NewIntStatefulIterator(data []int) *intStatefulIterator {
+    return &intStatefulIterator{data: data, current: -1}
 }
 
-func main() {
-    dc := DogCollection{}
-    dc.Init()
+// use it
+var sum int = 0
+it := NewIntStatefulIterator(int_data)
+for it.Next() {
+    sum += it.Value()
+}
 
-    for dog := range dc.CollectionChannel() {
-        fmt.Printf("Channel Name: %s\n", dog.Name)
-    }
+// define interface for "generic"
+type StatefulIterator interface {
+    Value() int
+    Next() bool
 }
 ```
+
+- A nice example to show how to [benchmark test in golang](https://github.com/ewencp/golang-iterators-benchmark/blob/master/iterator_test.go)
